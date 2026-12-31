@@ -1,4 +1,44 @@
-# ESPHome-Midea-XYE
+# Local Midea AC control with ESPHome and a CCM21-style XYE bus
+
+We replaced a Midea CCM21‑i gateway with an ESP32 and an RS‑485 base. One USB-powered
+controller now runs three indoor units over the existing X/Y/E wires. Home Assistant
+talks directly to ESPHome over Wi‑Fi, and Apple Home uses Home Assistant's HomeKit
+Bridge. The original gateway and its cloud service are no longer in the control path.
+
+**Start here:** [Wiring, installation and test results](CCM21.md) · [Three-zone ESPHome YAML](ccm21-example.yaml) · [Upstream project](https://github.com/HomeOps/ESPHome-Midea-XYE)
+
+## Why a fork?
+
+The standard `C0` status polls got no response on this installation. We tried both
+polarities and all 64 unit addresses. The breakthrough came from listening to the
+working gateway with transmission disabled: it sent an `FE` prefix, used `80` in
+the master direction field and polled known units with `D0` and `D1`.
+
+The fork adds **`protocol: ccm21`** to the existing `midea_xye` climate component.
+It uses `D0` for status and reuses the upstream `C3` control format. We kept the
+standard protocol as the default. A CCM21 label alone doesn't guarantee compatibility.
+
+## Hardware we used
+
+| Part | Purpose |
+| --- | --- |
+| [M5Stack ATOM Lite, C008](https://docs.m5stack.com/en/core/Atom-Lite) | ESP32 running ESPHome and Wi‑Fi |
+| [M5Stack ATOMIC RS485 Base, A131](https://docs.m5stack.com/en/atom/Atomic_RS485_Base) | Connects the ATOM to the existing X/Y/E bus |
+| USB‑C data cable and 5 V USB supply | Initial flash, then continuous power |
+
+**One active controller only.** Disconnect the CCM21 from X/Y/E before running the
+example. The A131's DC input stays empty. [Read the wiring notes first.](CCM21.md#wiring)
+
+We verified three independent climate entities, temperature changes, fan speeds,
+power control and mode readback. The [test log and limitations](CCM21.md#what-we-verified)
+explain what was measured and what is estimated.
+
+---
+
+## Upstream README — standard protocol
+
+The documentation below describes the original component. For the CCM21 variant,
+use the [fork-specific configuration](ccm21-example.yaml), not the upstream Git source below.
 
 ESPHome external component for controlling Midea HVAC systems over the XYE/CCM RS-485 bus. Provides a native Home Assistant climate entity with full mode, fan, and setpoint support.
 

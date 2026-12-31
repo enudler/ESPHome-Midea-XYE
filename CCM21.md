@@ -1,9 +1,97 @@
-# CCM21-style XYE
+# Replacing a CCM21-i gateway with ESPHome
 
-Use protocol: ccm21 only with compatible equipment and a single active master. Disconnect the original gateway before enabling the transmitter. The default protocol stays standard. See [the three-zone example](ccm21-example.yaml) for ESPHome with Arduino, USB Wi-Fi provisioning, a local checkout, and separate secrets. Use fixed addresses and supported_modes as shown. Do not enable discovery, auxiliary commands or standard protocol sensors with this variant.
+We wanted the wall controls, Home Assistant dashboards and Apple Home to remain useful without depending on a vendor cloud account. We reused the gateway's low-voltage bus and replaced only the gateway. No modifications to the indoor units were needed on this installation.
 
-The shared UART must have only one request outstanding. The example disables individual pollers and schedules one address every 500 ms with 250 ms to receive the reply. Each address gets a slot every 1.5 s. A write replaces one poll; subsequent polls report the actual state. Commands before the first reading or after 15 s without valid status are ignored. Check physical controls if a command is not confirmed.
 
-The observed wire format is 4800 8N1, FE prefix, AA frame marker, master direction 80, D0 status and C3 control. Do not assume C4 is read-only on this variant. C3 ACKs can carry stale state. D0 replies are 32 bytes starting at AA, ending at 55, summing to FF modulo 256. Byte 4 identifies the unit. Byte 6 indicates power, byte 21 the selected mode, byte 7 reports fan levels (1/4/7 for low/medium/high, bit 7 auto), byte 8 is target Celsius and byte 9 is estimated room Celsius times two plus 50. Verify temperature calibration for your installation.
+~~~text
+Apple Home ↔ HomeKit Bridge ↔ Home Assistant ↔ ESPHome on ATOM Lite
+                                                   ↕ GPIO19/22
+                                              ATOMIC RS485 Base
+                                                   ↕ X/Y/E
+                                            Three indoor units
+~~~
 
-Tested with three indoor units via an ATOM Lite RS485 base. HVAC action is an estimate, not measured compressor operation. With apparent airflow (D0 byte 13 high nibble), cool above target reports cooling and heat below target reports heating. At target or without airflow, both report idle. Dry and fan-only report drying and fan with airflow. No swing, schedules, presets or fault telemetry are claimed.
+## Wiring
+
+We used the original [ATOM Lite (C008)](https://docs.m5stack.com/en/core/Atom-Lite) stacked on the [ATOMIC RS485 Base (A131)](https://docs.m5stack.com/en/atom/Atomic_RS485_Base). The Tail485 and other ATOM models can use different pins. Check the model and terminal markings, not wire colors.
+
+Power down and isolate the equipment before moving wires. Use only an identified low-voltage XYE connection. If the terminals are unclear or near mains wiring, have an HVAC technician make the connection. **Do not run the active firmware alongside the gateway.**
+
+| Existing gateway wire | A131 terminal |
+| --- | --- |
+| X | A |
+| Y | B |
+| E (signal reference) | G |
+| None | DC — leave empty; power the ATOM via USB‑C |
+
+The base is labeled **B, A, DC, G**. Our original E terminal had two conductors; both stayed together on G. Do not connect HA/HB, mains, or a supply wire to the data terminals. The UART is **4800 baud, 8N1**, TX GPIO19 and RX GPIO22. The base handles direction automatically.
+
+## Installation
+
+Tested with ESPHome 2026.12.3, the Arduino framework and Home Assistant 2026.12.4. Start with [the ESPHome CLI](https://esphome.io/guides/getting_started_command_line/) and a USB data cable. Keep the RS‑485 plug disconnected for the initial USB flash.
+
+~~~sh
+git clone --branch ccm21 https://github.com/enudler/ESPHome-Midea-XYE.git
+cd ESPHome-Midea-XYE
+~~~
+
+1. Create a private `secrets.yaml` next to [ccm21-example.yaml](ccm21-example.yaml). Use three different values. Generate the API key with `openssl rand -base64 32`. Never commit this file.
+
+   ~~~yaml
+   api_key: "REPLACE_WITH_BASE64_OF_32_RANDOM_BYTES"
+   ota_password: "REPLACE_WITH_A_LONG_RANDOM_PASSWORD"
+   fallback_password: "REPLACE_WITH_A_DIFFERENT_RANDOM_PASSWORD"
+   ~~~
+
+2. Edit the example's zone names and addresses **before pairing**. The example uses 0, 1 and 2; these are not universal. If changing the unit count, also adjust the boot list, polling switch and modulo. Keep discovery disabled. The local component path points into this checkout.
+3. Validate and flash over USB. Select the USB serial port when prompted.
+
+   ~~~sh
+   esphome config ccm21-example.yaml
+   esphome run ccm21-example.yaml
+   ~~~
+
+4. Provision Wi‑Fi with [Improv Serial](https://esphome.io/components/improv_serial/) or join the protected **Midea XYE** fallback network and open [the captive portal](http://192.168.4.1/). Wi‑Fi credentials are not compiled into the example. If the saved network becomes unavailable, the fallback portal lets you change them.
+5. Power down, disconnect the gateway, wire the base as above, then restore power. Confirm each unit reports a plausible room temperature and target before sending commands. Subsequent updates can use ESPHome OTA.
+6. In **Home Assistant → Settings → Devices & services**, add [ESPHome](https://www.home-assistant.io/integrations/esphome/) using the discovered device or `midea-xye.local` and the API encryption key. Test one zone at a time and restore its settings.
+7. For Apple Home, include the new climate entities in [HomeKit Bridge](https://www.home-assistant.io/integrations/homekit/). We reassigned the old Home Assistant entity IDs to the new entities so dashboard cards and automations kept working. Back up first. HomeKit accessory identities are separate; verify rooms, scenes and names after migration.
+
+## How we found the protocol
+
+The original gateway worked, but the standard component saw no replies even after address and polarity checks. A receive-only capture of the operating bus showed that the gateway scanned with C0 but used D0/D1 for the three known addresses. With the gateway disconnected, the ATOM reproduced those requests and received **18 valid replies out of 18** across three rounds. The production component only needs D0 for its current features.
+
+Example: a status request for address 1 and its response, with wire framing included:
+
+~~~text
+TX FE AA D0 01 00 80 00 00 00 00 00 00 00 00 2F 80 55
+RX FE AA D0 80 00 01 00 00 80 1B 60 6B 69 14 00 00 00 25 00 00 FF 1B 04 00 00 00 00 00 00 00 00 89 55 FE
+~~~
+
+Count from AA at offset 0, excluding FE. The 32-byte reply ends in 55 and sums to FF modulo 256. In this frame, unit 1 is off with auto fan, a 27°C target and an estimated 23°C room temperature.
+
+| D0 offset | Interpretation on this installation |
+| --- | --- |
+| 4 | Indoor unit address |
+| 6, 21 | Power and selected mode; the selection can persist after power-off |
+| 7 | Fan levels 1 / 4 / 7 for low / medium / high; bit 7 indicates auto |
+| 8 | Target in °C |
+| 9 | Estimated room °C = (raw − 50) / 2; check calibration locally |
+| 13 | Upper nibble used as an airflow estimate, not a verified compressor flag |
+
+C3 commands use a different fan encoding (4 / 2 / 1). Their acknowledgements can still contain the previous state. [The implementation](esphome/components/midea_xye/ccm21.cpp) waits for fresh D0 status instead of publishing the requested value as confirmed.
+
+**Avoid C4 probes on this variant.** After a C0/C4 compatibility test, all three units reported 17°C and fan off. We restored their prior settings. The cause was not isolated, so do not assume that a command described as a query on another variant is harmless here.
+
+## What we verified
+
+- **All three zones:** independent status, power, setpoint and fan-only control through Home Assistant. We exercised low, medium and high across the three zones, then restored auto fan.
+- **One zone:** cooling, heating and dry mode readback. At 23°C room temperature, lowering the cooling target to 20°C changed the reported action to cooling; restoring 23°C returned it to idle. Apple Home was subsequently confirmed to display blue.
+- **Limits:** action is an estimate. With apparent airflow, cooling above the target and heating below it report active; at target or without airflow they report idle. Dry and fan-only use the same airflow check. This is not proof of compressor operation. Swing, schedules, presets and fault telemetry have not been validated. Do not enable upstream auxiliary commands or standard-protocol sensors for this variant.
+
+## Troubleshooting and rollback
+
+- **No replies:** check the terminal labels, common reference, base model, UART pins and unit addresses. Wi‑Fi connectivity alone does not verify the bus.
+- **Intermittent replies:** keep one outstanding request per UART. The example disables individual pollers and gives each unit a 500 ms slot with a 250 ms reply window. Each unit is polled every 1.5 seconds unless a write takes its slot. Commands are ignored before the first valid reading or after 15 seconds without valid status.
+- **Rollback:** power down, remove the ATOM from X/Y/E, reconnect the original gateway using the recorded terminal assignments, then power up. Never leave two active masters on the bus.
+
+Thanks to [HomeOps/ESPHome-Midea-XYE](https://github.com/HomeOps/ESPHome-Midea-XYE) for the climate component and [xye/xye](https://codeberg.org/xye/xye) for the protocol notes. Related discussions: [passive listening #109](https://github.com/HomeOps/ESPHome-Midea-XYE/issues/109) and [silent bus #176](https://github.com/HomeOps/ESPHome-Midea-XYE/issues/176). These are context, not confirmation that other installations use this variant.
