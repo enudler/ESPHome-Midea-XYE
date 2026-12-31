@@ -559,7 +559,7 @@ uint32_t ClimateMideaXYE::CalculateGetTime(uint8_t time) {
 climate::ClimateTraits ClimateMideaXYE::traits() {
   auto traits = climate::ClimateTraits();
   traits.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE);
-  if (!ccm21_) traits.add_feature_flags(climate::CLIMATE_SUPPORTS_ACTION);
+  traits.add_feature_flags(climate::CLIMATE_SUPPORTS_ACTION);
   traits.set_visual_min_temperature(ccm21_ ? 16 : 17);
   traits.set_visual_max_temperature(30);
   traits.set_visual_temperature_step(1.0);

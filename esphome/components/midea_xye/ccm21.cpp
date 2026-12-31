@@ -8,6 +8,25 @@ namespace esphome::midea::xye {
 static constexpr uint8_t STATUS = 0xd0;
 static constexpr uint32_t STALE_MS = 15000;
 
+// D0 doesn't expose a verified compressor bit. Estimate demand only while
+// the indoor fan is moving (byte 13 ramps up even in fan-only mode).
+static ClimateAction ccm21_action(ClimateMode selected, uint8_t airflow, float room, float target) {
+  if (selected == ClimateMode::CLIMATE_MODE_OFF) return ClimateAction::CLIMATE_ACTION_OFF;
+  if (!(airflow & 0xf0) || airflow == 0xff) return ClimateAction::CLIMATE_ACTION_IDLE;
+  switch (selected) {
+    case ClimateMode::CLIMATE_MODE_COOL:
+      if (room > target) return ClimateAction::CLIMATE_ACTION_COOLING;
+      break;
+    case ClimateMode::CLIMATE_MODE_HEAT:
+      if (room < target) return ClimateAction::CLIMATE_ACTION_HEATING;
+      break;
+    case ClimateMode::CLIMATE_MODE_DRY: return ClimateAction::CLIMATE_ACTION_DRYING;
+    case ClimateMode::CLIMATE_MODE_FAN_ONLY: return ClimateAction::CLIMATE_ACTION_FAN;
+    default: break;
+  }
+  return ClimateAction::CLIMATE_ACTION_IDLE;
+}
+
 void ClimateMideaXYE::ccm21_control_(const ClimateCall &call) {
   if (!last_status_ || millis() - last_status_ > STALE_MS) {
     ESP_LOGW("ccm21", "Unit %u: no fresh status, ignoring command", address_);
@@ -33,6 +52,7 @@ void ClimateMideaXYE::ccm21_update_() {
     last_status_ = 0;
     pending_ = false;
     current_temperature = target_temperature = NAN;
+    action = ClimateAction::CLIMATE_ACTION_IDLE;
     status_set_warning();
     publish_state();
   }
@@ -81,11 +101,13 @@ void ClimateMideaXYE::ccm21_read_() {
       else fan = ClimateFanMode::CLIMATE_FAN_HIGH;
     }
     const float room = (int(r[9]) - 50) * 0.5f;
-    const bool changed = !last_status_ || mode != actual || fan_mode != fan ||
+    const auto activity = ccm21_action(actual, r[13], room, r[8]);
+    const bool changed = action != activity || !last_status_ || mode != actual || fan_mode != fan ||
                          target_temperature != r[8] || current_temperature != room;
     last_status_ = millis();
     status_clear_warning();
     if (changed) {
+      action = activity;
       mode = actual;
       fan_mode = fan;
       target_temperature = r[8];
