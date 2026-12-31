@@ -71,6 +71,7 @@ CONF_FAN_SPEED = "fan_speed"
 CONF_COMPRESSOR_AWARE_ACTION = "compressor_aware_action"
 CONF_SYNC_FAN_MODE_FROM_DEVICE = "sync_fan_mode_from_device"
 CONF_TARGET_TEMPERATURE_FROM_C0 = "target_temperature_from_c0"
+CONF_XYE_PROTOCOL = "protocol"
 CONF_AUTO_DISCOVER = "auto_discover"
 CONF_DISCOVERY_AFTER = "discovery_after"
 CONF_DISCOVERED_ADDRESS = "discovered_address"
@@ -147,6 +148,7 @@ CONFIG_SCHEMA = cv.All(
             # Destination unit ID = the unit's centralised-control rotary-dial
             # address (0..0x3F per protocol; a single hex dial covers 0x0..0xF).
             # Defaults to 0x00 for a single unit on a private bus.
+            cv.Optional(CONF_XYE_PROTOCOL, default="standard"): cv.one_of("standard", "ccm21", lower=True),
             cv.Optional(CONF_ADDRESS, default=0): cv.int_range(min=0, max=0x3F),
             cv.Optional(CONF_PERIOD, default="1s"): cv.time_period,
             cv.Optional(CONF_TIMEOUT, default="100ms"): cv.time_period,
@@ -417,6 +419,7 @@ async def to_code(config):
     await cg.register_component(var, config)
     await uart.register_uart_device(var, config)
     await climate.register_climate(var, config)
+    cg.add(var.set_ccm21(config[CONF_XYE_PROTOCOL] == "ccm21"))
     cg.add(var.set_address(config[CONF_ADDRESS]))
     cg.add(var.set_auto_discover(config[CONF_AUTO_DISCOVER]))
     cg.add(var.set_discovery_after(config[CONF_DISCOVERY_AFTER]))

@@ -130,6 +130,7 @@ class ClimateMideaXYE : public PollingComponent, public climate::Climate, public
   void set_response_timeout(uint32_t ms) { this->response_timeout = ms; }
   /// Destination unit ID (the unit's centralised-control / rotary-dial address,
   /// 0x00..0x3F). Every frame this component transmits is addressed here.
+  void set_ccm21(bool enabled) { ccm21_ = enabled; }
   void set_address(uint8_t address) { this->address_ = address; }
   /// Opt-in: when the configured address is unresponsive for `discovery_after`
   /// poll cycles, sweep the address range with C0 probes and adopt the first
@@ -225,6 +226,16 @@ class ClimateMideaXYE : public PollingComponent, public climate::Climate, public
   // Destination unit ID for every transmitted frame (the unit's centralised-control
   // / rotary-dial address). Defaults to 0x00 to preserve legacy single-unit behaviour.
   uint8_t address_{0x00};
+  void ccm21_update_();
+  void ccm21_control_(const ClimateCall &call);
+  void ccm21_read_();
+  bool ccm21_{false};
+  bool pending_{false};
+  uint32_t last_status_{0};
+  uint32_t last_write_{0};
+  ClimateMode desired_mode_{ClimateMode::CLIMATE_MODE_OFF};
+  ClimateFanMode desired_fan_{ClimateFanMode::CLIMATE_FAN_AUTO};
+  float desired_target_{NAN};
   // --- Auto-discovery (opt-in via auto_discover) ---
   bool auto_discover_{false};       // enable an address sweep when unresponsive
   uint8_t scan_min_{0x00};          // inclusive low end of the sweep range

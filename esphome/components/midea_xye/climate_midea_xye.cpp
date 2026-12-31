@@ -38,6 +38,7 @@ template<typename T> void update_property(T &property, const T &value, bool &fla
 }
 
 void ClimateMideaXYE::control(const ClimateCall &call) {
+  if (ccm21_) return ccm21_control_(call);
   if (call.get_mode().has_value()) {
     this->mode = call.get_mode().value();
     // Reset Follow-Me initialization flag when mode changes to ensure
@@ -66,7 +67,7 @@ void ClimateMideaXYE::control(const ClimateCall &call) {
 
 void ClimateMideaXYE::setup() {
   // this->uart_->check_uart_settings(4800, 1, UART_CONFIG_PARITY_NONE, 8);
-  this->last_on_mode_ = *this->supported_modes_.begin();
+  if (!this->supported_modes_.empty()) this->last_on_mode_ = *this->supported_modes_.begin();
   controlState = ControlState::SEND_QUERY;
   queuedCommand = ControlState::WAIT_DATA;
   ForceReadNextCycle = 1;
@@ -281,6 +282,7 @@ void ClimateMideaXYE::publish_discovered_address_() {
 }
 
 void ClimateMideaXYE::update() {
+  if (ccm21_) return ccm21_update_();
   uint8_t cmdSent = 0x00;
   // While an address sweep is running it drives itself via chained timeouts;
   // suspend the normal poll cycle so there is never more than one frame in flight.
@@ -557,8 +559,8 @@ uint32_t ClimateMideaXYE::CalculateGetTime(uint8_t time) {
 climate::ClimateTraits ClimateMideaXYE::traits() {
   auto traits = climate::ClimateTraits();
   traits.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE);
-  traits.add_feature_flags(climate::CLIMATE_SUPPORTS_ACTION);
-  traits.set_visual_min_temperature(17);
+  if (!ccm21_) traits.add_feature_flags(climate::CLIMATE_SUPPORTS_ACTION);
+  traits.set_visual_min_temperature(ccm21_ ? 16 : 17);
   traits.set_visual_max_temperature(30);
   traits.set_visual_temperature_step(1.0);
   traits.set_visual_current_temperature_step(VISUAL_CURRENT_TEMPERATURE_STEP);
@@ -570,7 +572,7 @@ climate::ClimateTraits ClimateMideaXYE::traits() {
   traits.add_supported_fan_mode(ClimateFanMode::CLIMATE_FAN_LOW);
   traits.add_supported_fan_mode(ClimateFanMode::CLIMATE_FAN_MEDIUM);
   traits.add_supported_fan_mode(ClimateFanMode::CLIMATE_FAN_HIGH);
-  traits.add_supported_fan_mode(ClimateFanMode::CLIMATE_FAN_OFF);  // Can't set it but will be reported
+  if (!ccm21_) traits.add_supported_fan_mode(ClimateFanMode::CLIMATE_FAN_OFF);  // Can't set it but will be reported
 
   if (!traits.get_supported_modes().empty())
     traits.add_supported_mode(ClimateMode::CLIMATE_MODE_OFF);
