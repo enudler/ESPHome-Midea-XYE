@@ -1,0 +1,19 @@
+packages:
+  controller: !include ccm21-example.yaml
+
+substitutions:
+  dashboard_key: !include dashboard-key.yaml
+
+esphome:
+  includes: [dashboard]
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            dashboard::start("${dashboard_key}");
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          dashboard::sample(id(ac0), id(ac1), id(ac2));

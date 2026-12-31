@@ -56,6 +56,19 @@ cd ESPHome-Midea-XYE
 6. In **Home Assistant → Settings → Devices & services**, add [ESPHome](https://www.home-assistant.io/integrations/esphome/) using the discovered device or `midea-xye.local` and the API encryption key. Test one zone at a time and restore its settings.
 7. For Apple Home, include the new climate entities in [HomeKit Bridge](https://www.home-assistant.io/integrations/homekit/). We reassigned the old Home Assistant entity IDs to the new entities so dashboard cards and automations kept working. Back up first. HomeKit accessory identities are separate; verify rooms, scenes and names after migration.
 
+## Optional local dashboard
+
+[ccm21-dashboard.yaml](ccm21-dashboard.yaml) includes the standard three-zone example above and adds a web page served by the ATOM. Configure addresses in the base example first. Edit the labels in [dashboard/page.h](dashboard/page.h) to match the three units in ac0, ac1, ac2 order. If you change the unit count, adapt both the dashboard sampler and the page before flashing.
+
+Generate a dedicated random restart key once, in the checkout directory. Keep it private and separate from the OTA password. The following command refuses to overwrite an existing key:
+
+~~~sh
+(umask 077; set -C; printf 'ac-%s\n' "$(openssl rand -hex 16)" > dashboard-key.yaml)
+esphome run ccm21-dashboard.yaml
+~~~
+
+Open **http://midea-xye.local/** or the controller's IP address. The page polls `/status.json` every three seconds. Anyone on the LAN can read the status. Restarting the controller requires confirmation and the key from `dashboard-key.yaml`. This is **plain HTTP**: use only on a trusted private network, never forward port 80, and don't reuse the key. The dashboard does not send AC commands. Use the base example alone to omit it.
+
 ## How we found the protocol
 
 The original gateway worked, but the standard component saw no replies even after address and polarity checks. A receive-only capture of the operating bus showed that the gateway scanned with C0 but used D0/D1 for the three known addresses. With the gateway disconnected, the ATOM reproduced those requests and received **18 valid replies out of 18** across three rounds. The production component only needs D0 for its current features.

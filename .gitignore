@@ -422,3 +422,7 @@ FodyWeavers.xsd
 
 # Claude Code local files
 .claude/
+
+# Private ESPHome configuration
+secrets.yaml
+dashboard-key.yaml

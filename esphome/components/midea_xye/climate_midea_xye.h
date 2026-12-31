@@ -130,6 +130,9 @@ class ClimateMideaXYE : public PollingComponent, public climate::Climate, public
   void set_response_timeout(uint32_t ms) { this->response_timeout = ms; }
   /// Destination unit ID (the unit's centralised-control / rotary-dial address,
   /// 0x00..0x3F). Every frame this component transmits is addressed here.
+  uint32_t last_status_ms() const { return last_status_; }
+  uint32_t valid_polls() const { return valid_polls_; }
+  uint32_t missed_polls() const { return missed_polls_; }
   void set_ccm21(bool enabled) { ccm21_ = enabled; }
   void set_address(uint8_t address) { this->address_ = address; }
   /// Opt-in: when the configured address is unresponsive for `discovery_after`
@@ -232,6 +235,7 @@ class ClimateMideaXYE : public PollingComponent, public climate::Climate, public
   bool ccm21_{false};
   bool pending_{false};
   uint32_t last_status_{0};
+  uint32_t valid_polls_{0}, missed_polls_{0};
   uint32_t last_write_{0};
   ClimateMode desired_mode_{ClimateMode::CLIMATE_MODE_OFF};
   ClimateFanMode desired_fan_{ClimateFanMode::CLIMATE_FAN_AUTO};

@@ -87,6 +87,7 @@ void ClimateMideaXYE::ccm21_read_() {
     for (unsigned j = 0; j < 32; ++j) sum += r[j];
     if (sum != 0xff || r[8] < 16 || r[8] > 30) continue;
 
+    ++valid_polls_;
     // Byte 21 retains the last selection even when powered down.
     // Ignore transitional snapshots where power and mode have not caught up.
     if (bool(r[6]) != bool(r[21] & 0x80)) return;
@@ -118,6 +119,7 @@ void ClimateMideaXYE::ccm21_read_() {
     }
     return;
   }
+  ++missed_polls_;
   ESP_LOGW("ccm21", "Unit %u: missing or invalid D0 (%u bytes)", address_, unsigned(n));
 }
 

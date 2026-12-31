@@ -4,12 +4,12 @@ esphome:
   min_version: 2026.12.0
   # All three instances drain the same UART. Give each its own reply window.
   on_boot:
-    priority: 900
-    then:
-      - lambda: |-
-          id(ac0).set_period(SCHEDULER_DONT_RUN);
-          id(ac1).set_period(SCHEDULER_DONT_RUN);
-          id(ac2).set_period(SCHEDULER_DONT_RUN);
+    - priority: 900
+      then:
+        - lambda: |-
+            id(ac0).set_period(SCHEDULER_DONT_RUN);
+            id(ac1).set_period(SCHEDULER_DONT_RUN);
+            id(ac2).set_period(SCHEDULER_DONT_RUN);
 
 interval:
   - interval: 500ms

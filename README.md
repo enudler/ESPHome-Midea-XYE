@@ -20,14 +20,19 @@ standard protocol as the default. A CCM21 label alone doesn't guarantee compatib
 
 ## Hardware we used
 
-| Part | Purpose |
-| --- | --- |
-| [M5Stack ATOM Lite, C008](https://docs.m5stack.com/en/core/Atom-Lite) | ESP32 running ESPHome and Wi‑Fi |
-| [M5Stack ATOMIC RS485 Base, A131](https://docs.m5stack.com/en/atom/Atomic_RS485_Base) | Connects the ATOM to the existing X/Y/E bus |
-| USB‑C data cable and 5 V USB supply | Initial flash, then continuous power |
+| [ATOM Lite · C008](https://docs.m5stack.com/en/core/Atom-Lite) | [ATOMIC RS485 Base · A131](https://docs.m5stack.com/en/atom/Atomic_RS485_Base) |
+| :---: | :---: |
+| <img src="https://m5stack-doc.oss-cn-shenzhen.aliyuncs.com/673/C008.webp" alt="M5Stack ATOM Lite ESP32 controller" width="260"> | <img src="https://m5stack-doc.oss-cn-shenzhen.aliyuncs.com/922/Atomic_RS485_Base_main_pictures_01.webp" alt="M5Stack ATOMIC RS485 Base with screw terminals" width="260"> |
+| ESP32 running ESPHome and Wi‑Fi | RS‑485 interface for the existing X/Y/E bus |
+
+Product photos: M5Stack. We also used a USB‑C data cable for the initial flash and a 5 V USB supply for continuous power.
 
 **One active controller only.** Disconnect the CCM21 from X/Y/E before running the
 example. The A131's DC input stays empty. [Read the wiring notes first.](CCM21.md#wiring)
+
+## Optional local dashboard
+
+[Build the dashboard version](CCM21.md#optional-local-dashboard) to see live zone temperatures, fan settings, estimated activity, Wi-Fi signal, uptime and bus reply counts in a browser. The ATOM serves the page itself. Viewing is open on the LAN; restarting requires a separate key.
 
 We verified three independent climate entities, temperature changes, fan speeds,
 power control and mode readback. The [test log and limitations](CCM21.md#what-we-verified)
