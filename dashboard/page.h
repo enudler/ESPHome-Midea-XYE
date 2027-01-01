@@ -26,7 +26,7 @@ function render(s){
  const u=s.uptime,uptime=(u>=86400?Math.floor(u/86400)+'d ':'')+Math.floor(u/3600%24)+'h '+Math.floor(u/60%60)+'m '+u%60+'s';
  $('unit').innerHTML=row('ESPHome',s.version)+row('Uptime',uptime)+row('Wi-Fi signal',s.rssi+' dBm')+row('Free memory',Math.round(s.heap/1024)+' KiB');
  const total=k=>zones.reduce((n,z)=>n+z[k],0).toLocaleString();
- $('bus').innerHTML=row('Local API',s.api?'Connected':'No subscriber')+row('Valid replies',total('ok'))+row('Missed polls',total('miss'))+row('IP address',location.hostname);
+ $('bus').innerHTML=row('Local API',s.api?'Connected':'No subscriber')+row('Valid replies',total('ok'))+row('Missed polls',total('miss'))+row('Commands confirmed',total('confirmed'))+row('Command retries',total('retries'))+row('Unconfirmed commands',total('failures'))+row('Zone outages',total('outages'))+row('IP address',location.hostname);
  $('stamp').textContent='Updated '+new Date().toLocaleTimeString()+' · Every 3s';$('open').disabled=false;
 }
 async function update(){if(busy)return;busy=true;$('refresh').disabled=true;

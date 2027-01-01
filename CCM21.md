@@ -99,7 +99,23 @@ C3 commands use a different fan encoding (4 / 2 / 1). Their acknowledgements can
 
 - **All three zones:** independent status, power, setpoint and fan-only control through Home Assistant. We exercised low, medium and high across the three zones, then restored auto fan.
 - **One zone:** cooling, heating and dry mode readback. At 23°C room temperature, lowering the cooling target to 20°C changed the reported action to cooling; restoring 23°C returned it to idle. Apple Home was subsequently confirmed to display blue.
-- **Limits:** action is an estimate. With apparent airflow, cooling above the target and heating below it report active; at target or without airflow they report idle. Dry and fan-only use the same airflow check. This is not proof of compressor operation. Swing, schedules, presets and fault telemetry have not been validated. Do not enable upstream auxiliary commands or standard-protocol sensors for this variant.
+- **Limits:** action is an estimate. With apparent airflow, cooling above the target and heating below it report active; at target or without airflow they report idle. Dry and fan-only use the same airflow check. This is not proof of compressor operation. Native Auto, swing, schedules, presets and fault telemetry have not been validated. The example therefore leaves Auto/`HEAT_COOL` disabled. Do not enable upstream auxiliary commands or standard-protocol sensors for this variant.
+
+## Reliability and HomeKit diagnostics
+
+The CCM21 component checks each control request against fresh D0 reports. After 12 seconds, it can resend once if at least three reports still show the exact original settings. It does not retry after silence, a partial change or a conflicting report. New requests replace older ones. After 15 seconds without a usable D0 reading, the zone drops pending writes and continues polling for recovery. Command confirmation means the reported state matched, not that a compressor started.
+
+To add Home Assistant diagnostics, add the following entry under the existing top-level `packages:` in [ccm21-dashboard.yaml](ccm21-dashboard.yaml):
+
+~~~yaml
+  diagnostics: !include ccm21-diagnostics.yaml
+~~~
+
+[The optional package](ccm21-diagnostics.yaml) adds independent room temperature sensors, per-zone link and estimated activity, reset reason, boot count, uptime, Wi-Fi signal, command confirmations, retries, failures, missed polls and outages. Boot count is stored locally; other counters reset on boot. Home Assistant records their history. The dashboard JSON and controller panel expose the same per-zone counters.
+
+- **HomeKit mode colors** defaults off in this example. When enabled, the climate entity reports cooling or heating whenever that mode is selected, including at the setpoint. This affects **both** HomeKit and Home Assistant. Use the separate estimated activity sensors for automations, or disable the switch for normal climate action reporting. This is a display preference, not an AC command.
+- **Capture XYE diagnostics** requests one D1 per reachable zone and logs the corresponding D0 and D1 frames at DEBUG. It never uses C4. D1 is not interpreted as compressor or error telemetry. Only use this on equipment known to accept D1 queries.
+- HomeKit Bridge must include the temperature sensors. Check the entity filter and reload the bridge if necessary. Retain existing climate entity IDs.
 
 ## Troubleshooting and rollback
 

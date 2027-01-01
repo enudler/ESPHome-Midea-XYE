@@ -88,11 +88,12 @@ template<typename Unit> void sample(Unit *first, Unit *second, Unit *third) {
     const bool fresh = last && now - last <= 15000 && std::isfinite(ac->current_temperature) &&
                        std::isfinite(ac->target_temperature);
     snprintf(buf, sizeof(buf),
-        R"(%s{"age":%d,"ok":%u,"miss":%u,"mode":%d,"action":%d,"fan":%d,"room":%.1f,"target":%.1f})",
+        R"(%s{"age":%d,"ok":%u,"miss":%u,"mode":%d,"action":%d,"fan":%d,"room":%.1f,"target":%.1f,"confirmed":%u,"retries":%u,"failures":%u,"outages":%u})",
         ac == first ? "" : ",", fresh ? int((now - last) / 1000) : -1,
-        unsigned(ac->valid_polls()), unsigned(ac->missed_polls()), int(ac->mode), int(ac->action),
+        unsigned(ac->valid_polls()), unsigned(ac->missed_polls()), int(ac->mode), int(ac->estimated_action()),
         ac->fan_mode.has_value() ? int(ac->fan_mode.value()) : -1,
-        fresh ? ac->current_temperature : 0, fresh ? ac->target_temperature : 0);
+        fresh ? ac->current_temperature : 0, fresh ? ac->target_temperature : 0,
+        unsigned(ac->confirmed()), unsigned(ac->retries()), unsigned(ac->failures()), unsigned(ac->outages()));
     json += buf;
   }
   json += "]}";

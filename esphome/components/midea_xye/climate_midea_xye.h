@@ -16,6 +16,7 @@
 #include "ir_transmitter.h"
 #include "static_pressure_number.h"
 #include "xye.h"
+#include "ccm21_status.h"
 #include "xye_adapter.h"
 #include "xye_send.h"
 #include "xye_recv.h"
@@ -133,6 +134,14 @@ class ClimateMideaXYE : public PollingComponent, public climate::Climate, public
   uint32_t last_status_ms() const { return last_status_; }
   uint32_t valid_polls() const { return valid_polls_; }
   uint32_t missed_polls() const { return missed_polls_; }
+  uint32_t retries() const { return retries_; }
+  uint32_t failures() const { return failures_; }
+  uint32_t confirmed() const { return confirmed_; }
+  uint32_t outages() const { return outages_; }
+  bool fresh() const { return last_status_ && millis() - last_status_ <= 15000; }
+  ClimateAction estimated_action() const { return estimate_; }
+  void set_mode_indicator(bool enabled) { mode_indicator_ = enabled; }
+  void request_diagnostics() { diagnostic_requested_ = capture_status_ = true; }
   void set_ccm21(bool enabled) { ccm21_ = enabled; }
   void set_address(uint8_t address) { this->address_ = address; }
   /// Opt-in: when the configured address is unresponsive for `discovery_after`
@@ -231,7 +240,12 @@ class ClimateMideaXYE : public PollingComponent, public climate::Climate, public
   uint8_t address_{0x00};
   void ccm21_update_();
   void ccm21_control_(const ClimateCall &call);
-  void ccm21_read_();
+  void ccm21_read_(uint8_t command);
+  void ccm21_fail_();
+  ccm21::Verification verification_{};
+  bool mode_indicator_{false}, diagnostic_requested_{false}, capture_status_{false};
+  ClimateAction estimate_{ClimateAction::CLIMATE_ACTION_OFF};
+  uint32_t retries_{0}, failures_{0}, confirmed_{0}, outages_{0};
   bool ccm21_{false};
   bool pending_{false};
   uint32_t last_status_{0};

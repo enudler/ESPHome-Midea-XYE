@@ -5,7 +5,7 @@ controller now runs three indoor units over the existing X/Y/E wires. Home Assis
 talks directly to ESPHome over Wi‑Fi, and Apple Home uses Home Assistant's HomeKit
 Bridge. The original gateway and its cloud service are no longer in the control path.
 
-**Start here:** [Wiring, installation and test results](CCM21.md) · [Three-zone ESPHome YAML](ccm21-example.yaml) · [Upstream project](https://github.com/HomeOps/ESPHome-Midea-XYE)
+**Start here:** [Wiring, installation and test results](CCM21.md) · [Three-zone ESPHome YAML](ccm21-example.yaml) · [Reliability and HomeKit diagnostics](CCM21.md#reliability-and-homekit-diagnostics) · [Upstream project](https://github.com/HomeOps/ESPHome-Midea-XYE)
 
 ## Why a fork?
 
@@ -32,11 +32,38 @@ example. The A131's DC input stays empty. [Read the wiring notes first.](CCM21.m
 
 ## Optional local dashboard
 
-[Build the dashboard version](CCM21.md#optional-local-dashboard) to see live zone temperatures, fan settings, estimated activity, Wi-Fi signal, uptime and bus reply counts in a browser. The ATOM serves the page itself. Viewing is open on the LAN; restarting requires a separate key.
+[Build the dashboard version](CCM21.md#optional-local-dashboard) to see live zone temperatures, fan settings, estimated activity, Wi-Fi signal, uptime, bus reply counts and command confirmations in a browser. The ATOM serves the page itself. Viewing is open on the LAN; restarting requires a separate key.
 
 We verified three independent climate entities, temperature changes, fan speeds,
 power control and mode readback. The [test log and limitations](CCM21.md#what-we-verified)
 explain what was measured and what is estimated.
+
+## Reliability and HomeKit
+
+Each control request is checked against later `D0` reports. If the unit still
+shows the original settings after 12 seconds, the firmware can resend the same
+command once. It does not retry after silence, a partial change or a conflicting
+wall-controller report. After 15 seconds without a usable `D0` reading, that zone
+stops accepting writes and keeps polling until replies return.
+
+[ccm21-diagnostics.yaml](ccm21-diagnostics.yaml) is an optional Home Assistant
+package. It adds room-temperature sensors, per-zone link and estimated activity,
+reset reason, boot count, command confirmations, retries, failures, missed polls
+and outages. The dashboard JSON and controller panel expose the same per-zone counters.
+
+HomeKit reads the same `hvac_action` field as Home Assistant. With **HomeKit mode
+colors** enabled, the climate entity reports cooling or heating whenever that
+mode is selected, including at the setpoint. That is a display preference for
+both HomeKit and Home Assistant. Leave the switch off, or use the estimated
+activity sensors, when automations need the airflow-based estimate.
+
+The indoor units on this installation have not shown a verified native Auto
+mode, compressor bit or fault code. The example therefore exposes Cool, Heat,
+Dry and Fan only. `D1` replies can be captured for later decoding; they are not
+interpreted as compressor or error telemetry. Avoid `C4` probes on this variant.
+
+HomeKit Bridge must include the temperature sensors if you want them in Apple
+Home. Keep the existing climate entity IDs so accessory identities stay intact.
 
 ---
 

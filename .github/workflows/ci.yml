@@ -74,6 +74,12 @@ jobs:
             -o "${RUNNER_TEMP}/xye_is_valid_tests"
           "${RUNNER_TEMP}/xye_is_valid_tests"
 
+          g++ -std=c++17 -Wall -Werror \
+            -Itests/native/stubs -Iesphome/components/midea_xye \
+            tests/native/test_ccm21_status.cpp \
+            -o "${RUNNER_TEMP}/ccm21_status_tests"
+          "${RUNNER_TEMP}/ccm21_status_tests"
+
       - name: Lint component sources for warnings
         # Syntax-only check (-fsyntax-only) against the minimal native stubs.
         # Catches lexer/parser/semantic warnings (e.g. greedy \x hex escapes)

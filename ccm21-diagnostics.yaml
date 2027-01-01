@@ -1,0 +1,165 @@
+# Optional three-zone diagnostics for the CCM21 example.
+debug:
+  update_interval: 60s
+
+globals:
+  - id: xye_boots
+    type: uint32_t
+    restore_value: true
+    initial_value: '0'
+
+esphome:
+  on_boot:
+    - priority: -50
+      then:
+        - lambda: ++id(xye_boots);
+
+switch:
+  - platform: template
+    name: HomeKit mode colors
+    id: mode_colors
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_state:
+      then:
+        - lambda: |-
+            id(ac0).set_mode_indicator(x);
+            id(ac1).set_mode_indicator(x);
+            id(ac2).set_mode_indicator(x);
+
+button:
+  - platform: template
+    name: Capture XYE diagnostics
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          id(ac0).request_diagnostics();
+          id(ac1).request_diagnostics();
+          id(ac2).request_diagnostics();
+
+sensor:
+  - platform: template
+    name: Zone 0 temperature
+    device_class: temperature
+    unit_of_measurement: °C
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 10s
+    lambda: |-
+      return id(ac0).fresh() ? id(ac0).current_temperature : NAN;
+  - platform: template
+    name: Zone 1 temperature
+    device_class: temperature
+    unit_of_measurement: °C
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 10s
+    lambda: |-
+      return id(ac1).fresh() ? id(ac1).current_temperature : NAN;
+  - platform: template
+    name: Zone 2 temperature
+    device_class: temperature
+    unit_of_measurement: °C
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 10s
+    lambda: |-
+      return id(ac2).fresh() ? id(ac2).current_temperature : NAN;
+  - platform: uptime
+    name: Controller uptime
+    update_interval: 60s
+  - platform: wifi_signal
+    name: Controller Wi-Fi signal
+    update_interval: 60s
+    entity_category: diagnostic
+  - platform: template
+    name: Controller boots
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: return id(xye_boots);
+  - platform: template
+    name: Commands confirmed
+    accuracy_decimals: 0
+    state_class: total_increasing
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: return id(ac0).confirmed() + id(ac1).confirmed() + id(ac2).confirmed();
+  - platform: template
+    name: Command retries
+    accuracy_decimals: 0
+    state_class: total_increasing
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: return id(ac0).retries() + id(ac1).retries() + id(ac2).retries();
+  - platform: template
+    name: Unconfirmed commands
+    accuracy_decimals: 0
+    state_class: total_increasing
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: return id(ac0).failures() + id(ac1).failures() + id(ac2).failures();
+  - platform: template
+    name: Missed status polls
+    accuracy_decimals: 0
+    state_class: total_increasing
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: return id(ac0).missed_polls() + id(ac1).missed_polls() + id(ac2).missed_polls();
+  - platform: template
+    name: Zone outages
+    accuracy_decimals: 0
+    state_class: total_increasing
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: return id(ac0).outages() + id(ac1).outages() + id(ac2).outages();
+
+binary_sensor:
+  - platform: template
+    name: Zone 0 link
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: return id(ac0).fresh();
+    filters:
+      - delayed_off: 2s
+  - platform: template
+    name: Zone 1 link
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: return id(ac1).fresh();
+    filters:
+      - delayed_off: 2s
+  - platform: template
+    name: Zone 2 link
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: return id(ac2).fresh();
+    filters:
+      - delayed_off: 2s
+
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: Controller reset reason
+  - platform: template
+    name: Zone 0 estimated activity
+    entity_category: diagnostic
+    update_interval: 3s
+    lambda: |-
+      if (!id(ac0).fresh()) return std::string("Unavailable");
+      return std::string(LOG_STR_ARG(climate::climate_action_to_string(id(ac0).estimated_action())));
+  - platform: template
+    name: Zone 1 estimated activity
+    entity_category: diagnostic
+    update_interval: 3s
+    lambda: |-
+      if (!id(ac1).fresh()) return std::string("Unavailable");
+      return std::string(LOG_STR_ARG(climate::climate_action_to_string(id(ac1).estimated_action())));
+  - platform: template
+    name: Zone 2 estimated activity
+    entity_category: diagnostic
+    update_interval: 3s
+    lambda: |-
+      if (!id(ac2).fresh()) return std::string("Unavailable");
+      return std::string(LOG_STR_ARG(climate::climate_action_to_string(id(ac2).estimated_action())));
